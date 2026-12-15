@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Campus Quest: Trials of Knowledge</title>
+<style>
+:root{color-scheme:dark;--ink:#121b20;--panel:#18252bf2;--gold:#ffce7a;--muted:#bbcbc4;--stroke:#485b54}
+*{box-sizing:border-box}
+body{margin:0;background:#101a20;color:#fff5e0;font:16px/1.45 system-ui,sans-serif;min-height:100dvh;display:grid;place-items:center;padding:clamp(8px,2vw,24px)}
+main{width:min(1250px,100%)}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:0 3px 12px}
+.brand{font:bold 20px Georgia,serif;letter-spacing:.02em}
+.brand b{color:var(--gold);margin-right:8px}
+.edition,footer{color:var(--muted);font-size:12px}
+.edition{letter-spacing:.14em;text-transform:uppercase}
+footer{padding:11px 4px 0;flex-wrap:wrap}
+.stage{position:relative;overflow:hidden;border:1px solid var(--stroke);border-radius:16px;background:#15232a;height:min(74dvh,730px);min-height:360px;isolation:isolate;box-shadow:0 18px 44px #0006}
+canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;overflow:auto;padding:14px;background:#0b141896}
+.overlay[data-page=title]{place-items:center start;background:linear-gradient(90deg,#0b151aec 0%,#0d181bce 34%,#14252b20 80%);padding:clamp(16px,5vw,66px)}
+.panel{width:min(100%,490px);padding:clamp(16px,3vw,32px);border:1px solid #5f7268;border-radius:14px;background:var(--panel);box-shadow:0 12px 40px #0005}
+[data-page=title] .panel{border:0;background:transparent;box-shadow:none;padding:0;width:min(100%,530px)}
+h1,h2,p{margin:0}
+h1,h2{font-family:Georgia,serif;line-height:1.02;text-wrap:balance}
+h1{font-size:clamp(42px,7vw,92px);letter-spacing:-.05em}
+h1 span{display:block;font-size:.46em;color:var(--gold);letter-spacing:-.025em;margin-top:.24em}
+h2{font-size:clamp(23px,4vw,38px)}
+.kicker{color:var(--gold);text-transform:uppercase;letter-spacing:.18em;font-size:11px;font-weight:800;margin-bottom:10px}
+.lede{color:#e2ebe2;max-width:41ch;margin:12px 0}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+button{font:inherit;font-weight:750;color:#fff6e0;background:#283b3b;border:1px solid #668079;padding:9px 14px;border-radius:8px;cursor:pointer;min-height:42px}
+button.primary{background:var(--gold);color:#221b17;border-color:var(--gold)}
+button:hover{filter:brightness(1.14)}
+button:focus-visible{outline:3px solid #fff3c4;outline-offset:2px}
+.help{color:var(--muted);font-size:13px;margin-top:12px}
+#hud{position:absolute;inset:12px 12px auto;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.hudbox{background:#142327ec;border:1px solid #64766a;border-radius:9px;padding:8px 11px;min-width:0}
+.hudbox small{display:block;color:#cfddd2;font-size:11px}
+.hudbox strong{font-size:14px}
+#health{width:112px;height:7px;background:#432a33;border-radius:8px;margin-top:5px;overflow:hidden}
+#fill{height:100%;background:#fa8582}
+#goal{color:var(--gold)}
+#notice{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);text-align:center;background:#132329f2;border:1px solid #708575;border-radius:8px;padding:6px 12px;font-size:13px;width:max-content;max-width:90%;pointer-events:none}
+#answers{display:grid;gap:6px;margin-top:12px}
+#answers button{text-align:left}
+#touch{position:absolute;inset:auto 8px 8px;display:none;justify-content:space-between;align-items:end;pointer-events:none}
+#touch button{pointer-events:auto;touch-action:none;user-select:none;padding:0;width:44px;height:44px;background:#233b42ea}
+#touch .attack{width:63px;color:var(--gold)}
+.dpad{display:grid;grid-template-columns:repeat(3,44px);gap:3px}
+.dpad button:first-child{grid-column:2}
+.dpad button:nth-child(2){grid-column:1}
+.touch-actions{display:flex;gap:5px}
+@media(pointer:coarse),(max-width:690px){#touch{display:flex}#notice{bottom:109px}.stage{height:76dvh}.edition{display:none}}
+@media(max-height:510px){.stage{min-height:270px;height:calc(100dvh - 75px)}.overlay[data-page=title]{padding:14px 22px}h1{font-size:42px}.panel{padding:12px}.help{margin-top:6px}.actions{margin-top:9px}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><b aria-hidden="true">◆</b>Campus Quest</div><div class="edition">AI 101 · Version 1</div></header>
+<div class="stage" id="stage">
+<canvas id="view" aria-label="Third-person view of the fictional campus"></canvas>
+<div id="hud" hidden>
+  <div class="hudbox"><small id="area"></small><strong id="hp"></strong><div id="health" aria-hidden="true"><div id="fill"></div></div></div>
+  <div class="hudbox"><strong id="goal"></strong><small id="bonus"></small></div>
+</div>
+<div id="notice" role="status" hidden></div>
+<div id="touch" hidden aria-label="Touch controls">
+ <div class="dpad"><button data-move="up" aria-label="Move forward">▲</button><button data-move="left" aria-label="Move left">◀</button><button data-move="down" aria-label="Move backward">▼</button><button data-move="right" aria-label="Move right">▶</button></div>
+ <div class="touch-actions"><button id="touchQuiz" aria-label="Study">Study</button><button id="touchAttack" class="attack">Attack</button></div>
+</div>
+<div id="overlay" class="overlay" data-page="title">
+ <section class="panel" id="panel"></section>
+</div>
+</div>
+<footer><span>Chase Voelker · Alvernia University AI 101</span><span>Move WASD / arrows · Attack Space · Study E</span></footer>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const canvas = byId("view"), ctx = canvas.getContext("2d");
+const overlay = byId("overlay"), panel = byId("panel");
+const world = {minX:-30,maxX:30,minZ:-7,maxZ:110};
+const tuning = {speed:9, damage:14, bonus:12, range:3.3, cooldown:.48};
+const stations = [
+ {x:0,z:7,area:"Founders Walk", question:"Which structure removes the most recently added item first?", options:["Queue","Stack","Set"], correct:1, why:"A stack uses last in, first out."},
+ {x:-3,z:31,area:"Library Grove", question:"What does binary search require of its input?", options:["The items must be sorted","The items must be unique","The list must contain exactly two items"], correct:0, why:"Sorted order lets binary search discard half the remaining search space."},
+ {x:3,z:54,area:"Innovation Quad", question:"What is the worst-case time complexity of scanning an array once?", options:["O(1)","O(log n)","O(n)"], correct:2, why:"A full scan visits each of the n elements once."},
+ {x:0,z:78,area:"Summit Court", question:"Which protocol translates domain names to IP addresses?", options:["DNS","HTTP","SSH"], correct:0, why:"DNS resolves names such as example.com to IP addresses."}
+];
+const guardians = [
+ {x:-5,z:18,name:"Mossling",hp:42,speed:2.8,damage:8,color:"#9ed36f",dark:"#3b664e",size:1.45},
+ {x:6,z:42,name:"Ink Wisp",hp:62,speed:3.4,damage:12,color:"#b49ef4",dark:"#665599",size:1.55},
+ {x:-5,z:65,name:"Copper Golem",hp:78,speed:3.8,damage:16,color:"#f3ae68",dark:"#9c5147",size:2},
+ {x:0,z:94,name:"The Hollow Archivist",hp:126,speed:4.4,damage:23,color:"#ffa39c",dark:"#7f426a",size:3.15,boss:true}
+];
+const landmarks = [
+ {x:-14,z:10,w:10,d:9,h:7,style:"hall",wall:"#c69b7a",roof:"#523c59"},
+ {x:14,z:17,w:10,d:8,h:6,style:"hall",wall:"#ac8271",roof:"#3d475d"},
+ {x:-14,z:36,w:12,d:11,h:9,style:"hall",wall:"#d1b48c",roof:"#704655"},
+ {x:16,z:40,w:10,d:7,h:5,style:"hall",wall:"#ab826c",roof:"#44475c"},
+ {x:-15,z:58,w:9,d:8,h:5,style:"hall",wall:"#949f86",roof:"#3c6266"},
+ {x:15,z:59,w:13,d:10,h:8,style:"hall",wall:"#9baaa0",roof:"#3f6470"},
+ {x:-13,z:85,w:6,d:8,h:7,style:"hall",wall:"#9e8d94",roof:"#51445f"},
+ {x:13,z:85,w:6,d:8,h:7,style:"hall",wall:"#9e8d94",roof:"#51445f"},
+ {x:0,z:107,w:17,d:5,h:11,style:"hall",wall:"#b0979d",roof:"#54465d"}
+];
+const plants = [];
+let seed = 428;
+function random(){
+ seed = (Math.imul(seed,1664525)+1013904223)>>>0;
+ return seed/4294967296;
+}
+for(let i=0;i<120;i++){
+ const z=random()*121-8, x=(random()<.5?-1:1)*(8+random()*22);
+ if(landmarks.some(b=>Math.abs(x-b.x)<b.w/2+1&&Math.abs(z-b.z)<b.d/2+1)) continue;
+ plants.push({x,z,h:1.2+random()*4.8,style:"tree",color:["#426d5c","#568069","#718967","#a17d59"][i%4]});
+}
+const groundMarks = Array.from({length:230},()=>({x:random()*62-31,z:random()*130-12,w:.1+random()*.36,c:random()<.5?"#60765b":"#83916d"}));
+let player,enemies,items,studied,held,screen,clock,flash,feedback,quizIndex,sceneTime=0,cameraX=0,cameraZ=-10,viewW=640,viewH=360;
+const originalKeys = {w:"up",ArrowUp:"up",a:"left",ArrowLeft:"left",s:"down",ArrowDown:"down",d:"right",ArrowRight:"right"};
+function reset(){
+ player={x:0,z:0,hp:100,crystals:0,charges:0,attack:0,invincible:0,swing:0,walk:0};
+ enemies=guardians.map(e=>({...e,homeX:e.x,homeZ:e.z,maxHp:e.hp,tell:0,recover:.4}));
+ items=[{x:4,z:24,kind:"health"},{x:-5,z:48,kind:"health"},{x:4,z:72,kind:"health"},{x:-4,z:84,kind:"health"}];
+ studied=new Set(); held=new Map(); clock=0;flash=0;feedback="";
+ cameraX=player.x*.72;cameraZ=player.z-10;
+}
+const screens={
+ title:'<p class="kicker">An Alvernia-inspired fantasy adventure</p><h1>Campus Quest<span>Trials of Knowledge</span></h1><p class="lede">Cross a monster-haunted campus, collect three knowledge crystals, and face the Hollow Archivist. Study at lanterns to charge your blade.</p><div class="actions"><button class="primary" data-action="start">Begin quest</button><button data-action="credits">Credits</button></div><p class="help">Keyboard and touch controls supported</p>',
+ credits:'<p class="kicker">Credits</p><h2>Campus Quest</h2><p class="lede">Chase Voelker · Alvernia University AI 101</p><p>Made with AI: ChatGPT/Codex.</p><p class="help">The fictional campus, characters and pixel artwork were created for this game.</p><div class="actions"><button class="primary" data-action="title">Back to title</button></div>',
+ victory:'<p class="kicker">Victory</p><h2>Campus restored</h2><p class="lede">The Hollow Archivist has fallen. You recovered all three knowledge crystals and brought light back to Summit Court.</p><div class="actions"><button class="primary" data-action="restart">Restart</button><button data-action="credits">Credits</button><button data-action="title">Title screen</button></div>',
+ over:'<p class="kicker">Game over</p><h2>Your light faded</h2><p class="lede">Try using study lanterns to charge your attacks and watch for the glowing ring before an enemy strikes.</p><div class="actions"><button class="primary" data-action="restart">Restart</button><button data-action="title">Title screen</button></div>',
+ restart:'<p class="kicker">New run</p><h2>Restart the quest?</h2><p class="lede">A new run resets your health, crystals, enemies and study progress.</p><div class="actions"><button class="primary" data-action="start">Start fresh</button><button data-action="title">Title screen</button></div>'
+};
+function show(next){
+ screen=next;
+ held.clear();
+ overlay.hidden=next==="play";
+ byId("hud").hidden=byId("notice").hidden=byId("touch").hidden=next!=="play";
+ if(next==="play"){ panel.replaceChildren(); updateHud(); return; }
+ overlay.dataset.page=next;
+ if(next!=="quiz") panel.innerHTML=screens[next];
+ panel.querySelector("button")?.focus();
+}
+function start(){reset();show("play");}
+function action(name){
+ if(name==="start")start();
+ else {
+  if(name==="title")reset();
+  show(name);
+ }
+}
+panel.addEventListener("click",e=>{
+ const button=e.target.closest("button");
+ if(!button)return;
+ if(button.dataset.action)action(button.dataset.action);
+ if(button.dataset.answer!==undefined) answer(Number(button.dataset.answer));
+});
+function dist(a,b){return Math.hypot(a.x-b.x,a.z-b.z);}
+function activeStation(){return stations.findIndex(s=>dist(player,s)<3.3);}
+function study(){
+ if(screen!=="play")return;
+ const index=activeStation();
+ if(index<0){message("Move near a gold study lantern.");return;}
+ if(studied.has(index)){message("You already studied at this lantern.");return;}
+ quizIndex=index;
+ const s=stations[index];
+ panel.innerHTML='<p class="kicker">'+s.area+' · Study lantern</p><h2>'+s.question+'</h2><div id="answers">'+s.options.map((option,i)=>'<button data-answer="'+i+'">'+(i+1)+'. '+option+'</button>').join("")+'</div><p class="help">Correct answers charge your next two hits. Esc to return.</p>';
+ show("quiz");
+}
+function answer(choice){
+ if(screen!=="quiz")return;
+ const s=stations[quizIndex];
+ if(choice===s.correct){studied.add(quizIndex);player.charges+=2;message(s.why+" +2 charged hits.");}
+ else message(s.why+" Try the lantern again.");
+ show("play");
+}
+function message(s){feedback=s;clock=3.6; if(screen==="play")updateHud();}
+function attack(){
+ if(screen!=="play"||player.attack>0)return;
+ player.attack=tuning.cooldown;player.swing=.22;
+ const target=enemies.filter(e=>e.hp>0&&(!e.boss||player.crystals===3)&&dist(player,e)<tuning.range+(e.boss?.55:0))
+  .sort((a,b)=>dist(player,a)-dist(player,b))[0];
+ if(!target)return;
+ const powered=player.charges>0;
+ if(powered)player.charges--;
+ target.hp-=tuning.damage+(powered?tuning.bonus:0);
+ target.hit=.19;
+ if(target.hp>0){
+  message(powered?"Charged hit! −26 HP":"Hit! −14 HP");
+  return;
+ }
+ if(target.boss){show("victory");return;}
+ items.push({x:target.x,z:target.z,kind:"crystal"});
+ message(target.name+" defeated. Pick up its crystal.");
+}
+function blocked(x,z){
+ return landmarks.some(b=> Math.abs(x-b.x)<b.w/2+.45 && Math.abs(z-b.z)<b.d/2+.45);
+}
+function move(entity,dx,dz){
+ const x=Math.max(world.minX,Math.min(world.maxX,entity.x+dx));
+ const z=Math.max(world.minZ,Math.min(world.maxZ,entity.z+dz));
+ if(!blocked(x,entity.z))entity.x=x;
+ if(!blocked(entity.x,z))entity.z=z;
+}
+function tick(dt){
+ if(screen!=="play")return;
+ const dirs=new Set(held.values());
+ let x=Number(dirs.has("right"))-Number(dirs.has("left"));
+ let z=Number(dirs.has("up"))-Number(dirs.has("down"));
+ const magnitude=Math.hypot(x,z);
+ if(magnitude){
+  move(player,x/magnitude*tuning.speed*dt,z/magnitude*tuning.speed*dt);
+  player.walk+=dt*15;
+ }else player.walk=0;
+ player.attack=Math.max(0,player.attack-dt);
+ player.swing=Math.max(0,player.swing-dt);
+ player.invincible=Math.max(0,player.invincible-dt);
+ clock=Math.max(0,clock-dt);flash=Math.max(0,flash-dt);
+ for(const e of enemies){
+  if(e.hp<=0||(e.boss&&player.crystals<3))continue;
+  e.hit=Math.max(0,(e.hit||0)-dt);
+  e.recover=Math.max(0,e.recover-dt);
+  const near=dist(player,e), reach=e.boss?3:1.95;
+  if(e.tell>0){
+   e.tell-=dt;
+   if(e.tell<=0){
+    e.recover=e.boss?.76:.9;
+    if(near<reach+.52&&player.invincible<=0){
+     player.hp=Math.max(0,player.hp-e.damage);
+     player.invincible=.55;flash=.25;
+     message(e.name+" hit you for "+e.damage+".");
+     if(player.hp===0){show("over");return;}
+    }
+   }
+  }else if(near<reach&&e.recover<=0){
+   e.tell=e.boss?.48:.58;
+  }else if(near<11&&near>reach*.82&&dist(e,{x:e.homeX,z:e.homeZ})<13){
+   move(e,(player.x-e.x)/near*e.speed*dt,(player.z-e.z)/near*e.speed*dt);
+  }else if(near>=11){
+   const home={x:e.homeX,z:e.homeZ}, gap=dist(home,e);
+   if(gap>.2)move(e,(home.x-e.x)/gap*e.speed*dt,(home.z-e.z)/gap*e.speed*dt);
+  }
+ }
+ items=items.filter(item=>{
+  if(dist(player,item)>1.25)return true;
+  if(item.kind==="crystal"){
+   player.crystals++;
+   message(player.crystals===3?"Summit Court is open. Face the Hollow Archivist.":"Knowledge crystal collected.");
+   return false;
+  }
+  if(player.hp===100)return true;
+  player.hp=Math.min(100,player.hp+35);
+  message("Health tonic restored up to 35 HP.");
+  return false;
+ });
+ const lag=1-Math.exp(-dt*8);
+ cameraX+=(player.x*.72-cameraX)*lag;
+ cameraZ+=(player.z-10-cameraZ)*lag;
+ updateHud();
+}
+function updateHud(){
+ const section=player.z<25?0:player.z<49?1:player.z<74?2:3;
+ byId("area").textContent=stations[section].area;
+ byId("hp").textContent=player.hp+" / 100 HP";
+ byId("fill").style.width=player.hp+"%";
+ byId("goal").textContent=player.crystals===3?"Defeat the Archivist":"◆ "+player.crystals+" / 3 crystals";
+ byId("bonus").textContent=player.charges+" charged hits";
+ const s=activeStation();
+ const hint=s>=0&&!studied.has(s)?"Study lantern nearby · E / Study":player.z>84&&player.crystals<3?"Collect all 3 crystals to awaken the Archivist.":"";
+ const note=clock>0?feedback:hint;
+ byId("notice").hidden=!note;
+ if(byId("notice").textContent!==note)byId("notice").textContent=note;
+}
+window.addEventListener("keydown",e=>{
+ const key=e.key.length===1?e.key.toLowerCase():e.key;
+ if(screen==="quiz"){
+  if(key==="Escape")show("play");
+  if(!e.repeat&&["1","2","3"].includes(key))answer(Number(key)-1);
+  return;
+ }
+ if(screen!=="play")return;
+ if(originalKeys[key]){e.preventDefault();held.set(key,originalKeys[key]);}
+ if(key===" "&&!(document.activeElement instanceof HTMLButtonElement)){e.preventDefault();if(!e.repeat)attack();}
+ if(key==="e"&&!e.repeat)study();
+});
+window.addEventListener("keyup",e=>held.delete(e.key.length===1?e.key.toLowerCase():e.key));
+window.addEventListener("blur",()=>held.clear());
+for(const button of document.querySelectorAll("[data-move]")){
+ button.addEventListener("pointerdown",e=>{e.preventDefault();button.setPointerCapture(e.pointerId);held.set(e.pointerId,button.dataset.move);});
+ for(const event of ["pointerup","pointercancel","lostpointercapture"])button.addEventListener(event,e=>held.delete(e.pointerId));
+}
+byId("touchQuiz").addEventListener("click",study);
+byId("touchAttack").addEventListener("click",attack);
+const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h));}
+function poly(points,color){
+ ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(Math.round(points[0][0]),Math.round(points[0][1]));
+ for(const [x,y] of points.slice(1))ctx.lineTo(Math.round(x),Math.round(y));
+ ctx.closePath();ctx.fill();
+}
+function project(x,z,y=0){
+ const depth=Math.max(1,z-cameraZ);
+ const scale=Math.min(viewH*.83,viewW*.76)/depth;
+ return [viewW*.5+(x-cameraX)*scale,viewH*.33+(5.25-y)*scale,scale];
+}
+function ground(x1,z1,x2,z2,color){
+ if(z2<=cameraZ+1)return;
+ z1=Math.max(z1,cameraZ+1);
+ poly([project(x1,z1),project(x2,z1),project(x2,z2),project(x1,z2)],color);
+}
+function sky(){
+ const horizon=Math.round(viewH*.33);
+ const shades=["#203951","#2e4b5f","#3e626e","#568079","#759486","#a9ae8c"];
+ shades.forEach((c,i)=>rect(0,i*horizon/6,viewW,horizon/6,c));
+ const sx=viewW*.73-cameraX*.5,sy=viewH*.12;
+ rect(sx-16,sy-17,32,34,"#e5af77");rect(sx-11,sy-22,22,44,"#e5af77");
+ rect(sx-14,sy-14,28,28,"#f8ce8b");rect(sx-12,sy+3,24,3,"#efb982");
+ for(let i=0;i<12;i++){
+  const x=((i*99+19-cameraX*(i%3+1))%(viewW+80)+viewW+80)%(viewW+80)-40;
+  const y=10+(i*17)%Math.max(20,horizon-25);
+  rect(x,y,24+i%4*8,2,i%3?"#728a86":"#b1a995");
+  rect(x+9,y-3,15,3,"#849890");
+ }
+ for(let layer=0;layer<3;layer++){
+  const ridge=[];
+  for(let x=-10;x<=viewW+16;x+=8){
+   const t=x+cameraX*(layer+1)*.85;
+   const y=horizon-9+layer*5-(Math.sin(t/(47-layer*8))*9+Math.cos(t/21+layer)*4+12);
+   ridge.push([x,y]);
+  }
+  poly([...ridge,[viewW,horizon+2],[0,horizon+2]],["#547877","#456c68","#3f655c"][layer]);
+ }
+ rect(0,horizon,viewW,viewH-horizon,"#6f845f");
+}
+function lineMark(z){
+ ground(-3.4,z,3.4,z+.13,"#969080");
+}
+function drawGround(){
+ for(let i=0;i<5;i++){
+  const z=120-i*28;
+  ground(-38,z-28,38,z,["#7a8867","#738568","#768260","#7c896a","#6f835f"][i]);
+ }
+ for(const bit of groundMarks)ground(bit.x,bit.z,bit.x+bit.w,bit.z+.36,bit.c);
+ ground(-3.65,-12,3.65,113,"#9a987e");
+ ground(-3.13,-12,3.13,113,"#b8a688");
+ ground(-2.83,-12,2.83,113,"#af9c80");
+ for(let z=110;z>-12;z-=2.5)lineMark(z);
+ for(const z of [11,36,59,86]){
+  ground(-13,z-1.5,14,z+1.5,"#938e76");
+  ground(-13,z-1.2,14,z+1.2,"#b6a586");
+ }
+ ground(-8,84,8,101,"#908387");
+ ground(-7.6,84.4,7.6,100.6,"#aa9b96");
+ for(let z=99;z>85;z-=2)ground(-7.6,z,7.6,z+.12,"#908387");
+}
+function building(b){
+ const left=b.x-b.w/2,right=b.x+b.w/2,front=b.z-b.d/2,back=b.z+b.d/2;
+ const p=(x,z,y)=>project(x,z,y);
+ const face=(corners,color)=>poly(corners.map(c=>p(...c)),color);
+ if(cameraX<left)face([[left,front,0],[left,back,0],[left,back,b.h],[left,front,b.h]],"#876f69");
+ if(cameraX>right)face([[right,front,0],[right,back,0],[right,back,b.h],[right,front,b.h]],"#876f69");
+ face([[left,front,0],[right,front,0],[right,front,b.h],[left,front,b.h]],b.wall);
+ face([[left,front,.06],[right,front,.06],[right,front,.65],[left,front,.65]],"#756864");
+ const peak=b.h+1.8;
+ face([[left-.3,front-.15,b.h],[b.x,front-.15,peak],[b.x,back,peak],[left-.3,back,b.h]],b.roof);
+ face([[right+.3,front-.15,b.h],[b.x,front-.15,peak],[b.x,back,peak],[right+.3,back,b.h]],"#3c4659");
+ face([[left-.3,front-.2,b.h],[right+.3,front-.2,b.h],[b.x,front-.2,peak]],b.roof);
+ const f=front-.25;
+ const windowAt=(x,y,w,h,color)=>face([[x-w/2,f,y],[x+w/2,f,y],[x+w/2,f,y+h],[x-w/2,f,y+h]],color);
+ for(const offset of [-.33,-.17,.17,.33]){
+  windowAt(b.x+b.w*offset,b.h*.52,.91,1.46,"#66545a");
+  windowAt(b.x+b.w*offset,b.h*.57,.62,.87,"#ffe1a1");
+  windowAt(b.x+b.w*offset,1.05,.83,1.34,"#78646a");
+  windowAt(b.x+b.w*offset,1.3,.56,.79,"#d7b387");
+ }
+ windowAt(b.x,.05,1.56,2.85,"#6f5658");
+ windowAt(b.x,.07,1.05,2.53,"#343e4b");
+ windowAt(b.x,b.h-.76,b.w*.91,.19,"#e0b291");
+}
+function shadow(x,y,width,height,color="#21362b79"){
+ poly([[x-width*.55,y],[x-width*.35,y-height],[x+width*.37,y-height],[x+width*.56,y],[x+width*.33,y+height],[x-width*.34,y+height]],color);
+}
+function tree(t){
+ const [x,y,s]=project(t.x,t.z);
+ const h=t.h*s,w=h*.66;
+ shadow(x,y,w,s*.18);
+ rect(x-w*.09,y-h*.57,w*.18,h*.57,"#5d4b44");
+ rect(x+w*.05,y-h*.51,w*.055,h*.50,"#8b6450");
+ const top=y-h;
+ poly([[x-w*.1,top],[x+w*.2,top],[x+w*.2,top+h*.12],[x+w*.37,top+h*.12],[x+w*.37,top+h*.23],[x+w*.53,top+h*.23],[x+w*.53,top+h*.47],[x+w*.34,top+h*.47],[x+w*.34,top+h*.61],[x-w*.37,top+h*.61],[x-w*.37,top+h*.5],[x-w*.54,top+h*.5],[x-w*.54,top+h*.26],[x-w*.34,top+h*.26],[x-w*.34,top+h*.13],[x-w*.1,top+h*.13]],"#355b50");
+ rect(x-w*.4,top+h*.25,w*.73,h*.15,t.color);
+ rect(x-w*.24,top+h*.13,w*.46,h*.16,t.color);
+ rect(x-w*.08,top+h*.04,w*.24,h*.11,t.color);
+ rect(x-w*.25,top+h*.25,w*.18,h*.06,"#93a77d");
+ rect(x+w*.15,top+h*.41,w*.22,h*.065,t.color);
+}
+function label(text,x,y,color="#fff4d8"){
+ ctx.font="bold 9px system-ui,sans-serif";
+ const w=ctx.measureText(text).width+10;
+ rect(x-w/2,y-7,w,13,"#15242be8");
+ ctx.fillStyle=color;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(text,Math.round(x),Math.round(y));
+}
+function diamond(x,y,w,h,color){
+ poly([[x,y-h],[x+w,y],[x,y+h],[x-w,y]],color);
+}
+function lantern(t){
+ const [x,y,s]=project(t.x,t.z);
+ const used=studied.has(stations.indexOf(t));
+ shadow(x,y,s*.77,s*.15);
+ rect(x-s*.35,y-s*.25,s*.7,s*.23,"#525860");
+ rect(x-s*.08,y-s*1.17,s*.16,s*1.04,"#494951");
+ rect(x-s*.28,y-s*1.62,s*.56,s*.51,"#6b5460");
+ rect(x-s*.18,y-s*1.53,s*.36,s*.35,used?"#a6c1ad":"#ffcb75");
+ diamond(x,y-s*1.75,s*.33,s*.16,"#614958");
+ if(!used){const bob=Math.sin(sceneTime*3)*s*.09;diamond(x,y-s*2.1+bob,s*.12,s*.19,"#ffe4a7");}
+ if(screen!=="title"&&dist(player,t)<9)label(used?"Studied":"Study lantern",x,y-s*2.48);
+}
+function pickup(o){
+ const [x,y,s]=project(o.x,o.z);
+ const lift=Math.sin(sceneTime*4+o.z)*s*.11;
+ shadow(x,y,s*.61,s*.13);
+ if(o.kind==="crystal"){
+  diamond(x,y-s*.66+lift,s*.29,s*.57,"#44cfc4");
+  poly([[x,y-s*1.23+lift],[x,y-s*.15+lift],[x-s*.23,y-s*.66+lift]],"#9cffdd");
+ }else{
+  rect(x-s*.22,y-s*.63+lift,s*.44,s*.53,"#8e4b63");
+  rect(x-s*.15,y-s*.55+lift,s*.3,s*.35,"#f18491");
+  rect(x-s*.1,y-s*.78+lift,s*.2,s*.15,"#f1cf9b");
+ }
+}
+function actor(a,isPlayer){
+ const [x,y,s]=project(a.x,a.z);
+ const unit=s*(isPlayer?.115:a.size/13);
+ const bob=isPlayer?Math.sin(a.walk)*unit*.5:Math.sin(sceneTime*5+a.z)*unit*.23;
+ const pixel=(px,py,w,h,c)=>rect(x+px*unit,y+(py-bob/unit)*unit,w*unit,h*unit,c);
+ shadow(x,y,unit*(isPlayer?10:12),unit*1.5);
+ if(isPlayer){
+  const stride=Math.sin(a.walk)*1.15;
+  pixel(-3,-4+stride,2,4,"#28293e");pixel(1,-4-stride,2,4,"#28293e");
+  pixel(-4,-10,8,7,"#314d67");pixel(-3,-10,6,6,"#607fa0");
+  pixel(-3,-10,6,1,"#a4c0c0");pixel(-1,-8,2,4,"#476987");
+  pixel(-4,-6,8,1,"#e1b983");pixel(-3,-14,6,4,"#262839");pixel(-2,-15,4,1,"#b0a6a5");
+  pixel(-3,-12,6,1,"#9d8c91");pixel(-5,-9,2,4,"#846d78");pixel(4,-9,2,4,"#846d78");
+  pixel(6,-9,1,6,"#dce5cb");pixel(5,-5,3,1,"#e5b269");
+  if(a.swing>0){
+   poly([[x-unit*10,y-unit*6],[x-unit*7,y-unit*12],[x+unit*6,y-unit*12],[x+unit*12,y-unit*6],
+     [x+unit*8,y-unit*7],[x+unit*4,y-unit*10],[x-unit*6,y-unit*10]],"#ffe1a2");
+  }
+  return;
+ }
+ const color=a.hit>0?"#fff0c9":a.color;
+ if(a.tell>0)shadow(x,y,unit*21,unit*4,"#ffb467c0");
+ if(a.boss){
+  pixel(-6,-12,12,11,a.dark);pixel(-8,-11,3,8,a.dark);pixel(5,-11,3,8,a.dark);
+  pixel(-4,-14,8,8,color);pixel(-4,-15,2,2,color);pixel(2,-15,2,2,color);
+  pixel(-3,-11,6,4,"#42293f");pixel(-2,-10,1,1,"#ffe6a4");pixel(1,-10,1,1,"#ffe6a4");
+  pixel(-2,-6,4,2,"#c775a0");pixel(-5,-2,10,2,"#543452");
+ }else if(a.name==="Ink Wisp"){
+  pixel(-3,-12,6,9,color);pixel(-5,-9,10,4,a.dark);pixel(-4,-9,8,3,color);
+  pixel(-2,-8,1,1,"#222b4e");pixel(1,-8,1,1,"#222b4e");pixel(-1,-4,2,2,color);
+ }else{
+  const golem=a.name==="Copper Golem";
+  pixel(-5,-9,10,8,a.dark);pixel(-4,-10,8,7,color);
+  pixel(-3,-11,2,2,color);pixel(2,-11,2,2,color);pixel(-5,-6,2,5,a.dark);pixel(4,-6,2,5,a.dark);
+  pixel(-2,-7,1,1,"#232b31");pixel(2,-7,1,1,"#232b31");
+  if(golem){pixel(-6,-8,2,6,color);pixel(5,-8,2,6,color);pixel(-2,-4,4,1,"#ffe1a2");}
+ }
+ if(screen!=="title"&&dist(player,a)<13){
+  const w=clamp(unit*13,23,95), yy=y-unit*(a.boss?17:13);
+  rect(x-w/2,yy,w,4,"#312738");rect(x-w/2,yy,w*a.hp/a.maxHp,3,a.tell>0?"#ffca76":"#ee838b");
+  if(a.boss||dist(player,a)<7)label(a.name,x,yy-8);
+ }
+}
+function render(){
+ const box=canvas.getBoundingClientRect();
+ const size=Math.min(1,670/box.width,455/box.height);
+ const w=Math.max(1,Math.round(box.width*size)),h=Math.max(1,Math.round(box.height*size));
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;viewW=w;viewH=h;}
+ sky();drawGround();
+ const scene=[
+  ...landmarks.map(o=>[o,o.z-o.d/2,building]),
+  ...plants.map(o=>[o,o.z,tree]),
+  ...stations.map(o=>[o,o.z,lantern]),
+  ...items.map(o=>[o,o.z,pickup]),
+  ...enemies.filter(o=>o.hp>0&&(!o.boss||player.crystals===3)).map(o=>[o,o.z,actor]),
+  [player,player.z,o=>actor(o,true)]
+ ];
+ scene.sort((a,b)=>b[1]-a[1]);
+ for(const [object,z,draw] of scene)if(z>cameraZ+1&&z<cameraZ+105)draw(object);
+ if(flash>0)rect(0,0,viewW,viewH,"rgba(221,62,69,"+(flash*.48)+")");
+}
+reset();show("title");
+let previous=performance.now();
+function frame(now){
+ const dt=Math.min(.05,(now-previous)/1000);
+ previous=now;sceneTime+=dt;
+ tick(dt);render();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
